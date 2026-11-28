@@ -2,21 +2,26 @@ package com.example.workdayalarm.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,15 +62,18 @@ fun AlarmEditScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding() // 防止顶部被状态栏遮挡
+                .navigationBarsPadding(),
             color = Color(0xFFF2F2F7)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 顶部导航栏
+                // 顶部栏
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -98,15 +106,36 @@ fun AlarmEditScreen(
                     fontSize = 14.sp
                 )
 
-                // 核心的滚轮区域
+                // 核心滚轮区域
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .background(Color.White, shape = MaterialTheme.shapes.extraLarge)
-                        .height(300.dp),
+                        .background(Color.White, shape = RoundedCornerShape(16.dp))
+                        .height(240.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // 1. 中间选中的浅灰背景框
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(60.dp)
+                            .background(Color(0xFFF7F7F7), shape = RoundedCornerShape(12.dp))
+                    )
+
+                    // 2. 上下两条极细的线
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp)
+                        HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp)
+                    }
+
+                    // 3. 滚轮数字
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -118,7 +147,6 @@ fun AlarmEditScreen(
                             modifier = Modifier.width(100.dp),
                             onValueChange = { hour = it }
                         )
-                        
                         WheelNumberPicker(
                             range = 0..59,
                             initialValue = minute,
@@ -126,19 +154,73 @@ fun AlarmEditScreen(
                             onValueChange = { minute = it }
                         )
                     }
-                    
-                    // 中间的横线指示器
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
-                        Spacer(modifier = Modifier.height(60.dp))
-                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+                }
+
+                // 模式选择（加上了水平滑动，防止小屏幕挤爆）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val modes = listOf(
+                        AlarmMode.EVERYDAY to "每天",
+                        AlarmMode.STATUTORY_WORKDAY to "法定工作日",
+                        AlarmMode.BIG_SMALL_WEEK to "大小周",
+                        AlarmMode.CUSTOM_WEEKDAYS to "自定义"
+                    )
+                    modes.forEach { (m, label) ->
+                        FilterChip(
+                            selected = mode == m,
+                            onClick = { mode = m },
+                            label = { Text(label, fontSize = 14.sp) },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF007AFF),
+                                selectedLabelColor = Color.White,
+                                containerColor = Color(0xFFE5E5EA),
+                                labelColor = Color.Black
+                            ),
+                            border = null
+                        )
                     }
+                }
+
+                // 底部设置列表
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .background(Color.White, shape = RoundedCornerShape(16.dp))
+                ) {
+                    SettingItem(title = "闹钟名称", subtitle = "闹钟")
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = Color(0xFFF2F2F7))
+                    SettingItem(title = "铃声", subtitle = "默认铃声")
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = Color(0xFFF2F2F7))
+                    SettingItem(title = "振动", subtitle = "默认振动")
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = Color(0xFFF2F2F7))
+                    SettingItem(title = "稍后提醒", subtitle = "响铃间隔 5 分钟")
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SettingItem(title: String, subtitle: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(text = title, fontSize = 16.sp)
+            Text(text = subtitle, fontSize = 12.sp, color = Color.Gray)
+        }
+        Text(text = ">", color = Color.LightGray)
     }
 }
 
@@ -159,7 +241,6 @@ fun WheelNumberPicker(
             val layoutInfo = listState.layoutInfo
             val visibleItems = layoutInfo.visibleItemsInfo
             if (visibleItems.isEmpty()) return@derivedStateOf initialIndex
-            
             val center = layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset / 2
             val closestItem = visibleItems.minByOrNull { 
                 abs((it.offset + it.size / 2) - center) 
@@ -172,6 +253,7 @@ fun WheelNumberPicker(
         onValueChange(list[selectedIndex])
     }
 
+    // 精确让 60dp 的数字卡在正中间
     LazyColumn(
         state = listState,
         flingBehavior = snapBehavior,
@@ -179,7 +261,6 @@ fun WheelNumberPicker(
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(vertical = 60.dp)
     ) {
-        // 使用 items(count) 避免导包问题
         items(count = list.size) { index ->
             val isSelected = index == selectedIndex
             Box(
