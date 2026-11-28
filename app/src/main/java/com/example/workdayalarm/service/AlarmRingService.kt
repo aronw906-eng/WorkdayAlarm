@@ -10,9 +10,11 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.workdayalarm.RingingActivity
 import com.example.workdayalarm.scheduling.AlarmReceiver
+import kotlinx.coroutines.*
 
 class AlarmRingService : Service() {
     private var player: MediaPlayer? = null
+    private var volumeJob: Job? = null // 👈 用于控制音量渐变的协程
     
     companion object { 
         private const val CHANNEL_ID = "alarm_ring_channel"
@@ -55,21 +57,41 @@ class AlarmRingService : Service() {
             e.printStackTrace()
         }
 
-        // 👇 关键修改：设置音频属性为闹钟通道
+        // 设置音频属性为闹钟通道
         val audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM) // 指定用途为闹钟
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION) // 指定内容类型为提示音
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
         player?.release()
         player = MediaPlayer().apply { 
-            setAudioAttributes(audioAttributes) // 应用闹钟属性
+            setAudioAttributes(audioAttributes)
             setDataSource(this@AlarmRingService, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
             isLooping = true
+            setVolume(0.1f, 0.1f) // 👈 初始音量设为 10%
             prepare()
             start() 
         }
+        
+        // 👈 启动音量渐强逻辑
+        startVolumeFadeIn()
+        
         return START_NOT_STICKY
+    }
+    
+    // 👈 核心逻辑：音量从 10% 逐渐增加到 100%
+    private fun startVolumeFadeIn() {
+        volumeJob?.cancel()
+        volumeJob = CoroutineScope(Dispatchers.Main).launch {
+            var currentVolume = 0.1f
+            // 每 500 毫秒增加 5% 的音量，大概 9 秒后拉满
+            while (isActive && currentVolume < 1.0f) {
+                delay(500) 
+                currentVolume += 0.05f
+                if (currentVolume > 1.0f) currentVolume = 1.0f
+                player?.setVolume(currentVolume, currentVolume)
+            }
+        }
     }
     
     private fun createChannel() {
@@ -77,13 +99,14 @@ class AlarmRingService : Service() {
             val channel = NotificationChannel(CHANNEL_ID, "闹钟响铃", NotificationManager.IMPORTANCE_HIGH).apply { 
                 setSound(null, null)
                 enableVibration(true) 
-                setBypassDnd(true) // 尝试绕过免打扰
+                setBypassDnd(true)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
     
     override fun onDestroy() { 
+        volumeJob?.cancel() // 👈 关闭服务时取消音量渐变
         player?.release()
         player = null
         super.onDestroy() 
