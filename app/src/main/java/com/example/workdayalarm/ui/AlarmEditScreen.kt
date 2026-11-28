@@ -61,7 +61,15 @@ fun AlarmEditScreen(
                             selected = mode == m,
                             onClick = { mode = m }
                         )
-                        Text(m.name)
+                        // 👇 这里加了中文翻译
+                        Text(
+                            when (m) {
+                                AlarmMode.EVERYDAY -> "每天"
+                                AlarmMode.STATUTORY_WORKDAY -> "法定工作日（周末休）"
+                                AlarmMode.BIG_SMALL_WEEK -> "大小周"
+                                AlarmMode.CUSTOM_WEEKDAYS -> "自定义星期"
+                            }
+                        )
                     }
                 }
 
@@ -69,7 +77,7 @@ fun AlarmEditScreen(
                     OutlinedTextField(
                         value = anchorDate,
                         onValueChange = { anchorDate = it },
-                        label = { Text("小周周六（如 2026-11-28）") },
+                        label = { Text("输入一个小周的周六（如 2026-11-28）") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
