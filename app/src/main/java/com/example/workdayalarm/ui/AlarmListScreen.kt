@@ -3,7 +3,6 @@ package com.example.workdayalarm.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,10 +17,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -40,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.AlarmMode
+import java.time.Duration
+import java.time.LocalDateTime
 
 @Composable
 fun AlarmListScreen(viewModel: AlarmViewModel) {
@@ -47,63 +46,81 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
     var editing by remember { mutableStateOf<AlarmConfig?>(null) }
     var showEdit by remember { mutableStateOf(false) }
 
+    // 计算距离下一次响铃的真实时间
+    val nextAlarmText = remember(alarms) {
+        val enabledAlarms = alarms.filter { it.enabled }
+        if (enabledAlarms.isEmpty()) {
+            "当前无开启的闹钟"
+        } else {
+            val now = LocalDateTime.now()
+            var minMinutes = Long.MAX_VALUE
+            
+            // 遍历所有开启的闹钟，找出距离现在最近的一个
+            for (alarm in enabledAlarms) {
+                var target = now.toLocalDate().atTime(alarm.hour, alarm.minute)
+                if (!target.isAfter(now)) {
+                    target = target.plusDays(1) // 如果今天的时间过了，就算明天的
+                }
+                val minutes = Duration.between(now, target).toMinutes()
+                if (minutes < minMinutes) {
+                    minMinutes = minutes
+                }
+            }
+            
+            // 格式化输出
+            val days = minMinutes / (24 * 60)
+            val hours = (minMinutes % (24 * 60)) / 60
+            val mins = minMinutes % 60
+            
+            when {
+                days > 0 -> "距离下次响铃还有 $days 天 $hours 小时 $mins 分钟"
+                hours > 0 -> "距离下次响铃还有 $hours 小时 $mins 分钟"
+                else -> "距离下次响铃还有 $mins 分钟"
+            }
+        }
+    }
+
     Scaffold(
-        containerColor = Color(0xFFF2F2F7), // 浅灰背景色
+        containerColor = Color(0xFFF2F2F7),
         floatingActionButton = {
             FloatingActionButton(
-                onClick = {
-                    editing = null
-                    showEdit = true
-                },
-                containerColor = Color(0xFF007AFF), // 蓝色按钮
+                onClick = { editing = null; showEdit = true },
+                containerColor = Color(0xFF007AFF),
                 contentColor = Color.White,
-                shape = RoundedCornerShape(50), // 圆形
+                shape = RoundedCornerShape(50),
                 modifier = Modifier.padding(bottom = 16.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = "添加闹钟")
             }
         },
-        floatingActionButtonPosition = androidx.compose.material3.FabPosition.Center // 底部居中
+        floatingActionButtonPosition = androidx.compose.material3.FabPosition.Center
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
         ) {
-            // 顶部大标题
             Text(
                 text = "闹钟",
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 32.dp, bottom = 4.dp)
             )
-            // 倒计时提示
+            // 真实的倒计时展示
             Text(
-                text = "距离下次响铃还有 1 天 14 小时 55 分钟", // 当前静态展示，下一版可加计算逻辑
+                text = nextAlarmText,
                 fontSize = 14.sp,
                 color = Color.Gray,
                 modifier = Modifier.padding(bottom = 24.dp)
             )
 
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(alarms, key = { it.id }) { alarm ->
                     Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                editing = alarm
-                                showEdit = true
-                            },
+                        modifier = Modifier.fillMaxWidth().clickable { editing = alarm; showEdit = true },
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -125,17 +142,13 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                                 )
                             }
                             
-                            // 隐藏的删除按钮（长按或者滑动删除更好，这里先用图标占位）
                             IconButton(onClick = { viewModel.delete(alarm) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "删除", tint = Color.LightGray)
                             }
 
-                            // 开关
                             Switch(
                                 checked = alarm.enabled,
-                                onCheckedChange = { isChecked ->
-                                    viewModel.save(alarm.copy(enabled = isChecked))
-                                },
+                                onCheckedChange = { isChecked -> viewModel.save(alarm.copy(enabled = isChecked)) },
                                 colors = SwitchDefaults.colors(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = Color(0xFF007AFF)
@@ -152,10 +165,7 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
         AlarmEditScreen(
             initial = editing,
             onDismiss = { showEdit = false },
-            onSave = {
-                viewModel.save(it)
-                showEdit = false
-            }
+            onSave = { viewModel.save(it); showEdit = false }
         )
     }
 }
