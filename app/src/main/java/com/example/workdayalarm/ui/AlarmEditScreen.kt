@@ -47,7 +47,6 @@ fun AlarmEditScreen(
     val now = LocalDate.now()
     val thisSaturday = now.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
     
-    // 初始化大小周状态
     val initialIsSmallWeek = remember(initial) {
         if (initial?.bigSmallAnchorDate != null) {
             val anchorMon = initial.bigSmallAnchorDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -55,7 +54,7 @@ fun AlarmEditScreen(
             val weeks = ChronoUnit.WEEKS.between(anchorMon, currentMon)
             weeks % 2 == 0L
         } else {
-            true // 默认当前是小周（周六要上班）
+            true
         }
     }
     var isSmallWeek by remember { mutableStateOf(initialIsSmallWeek) }
@@ -81,7 +80,6 @@ fun AlarmEditScreen(
                             val targetMon = tempDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                             val currentMon = currentNow.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                             val weeks = ChronoUnit.WEEKS.between(currentMon, targetMon)
-                            // 如果差偶数周，和当前周一样；奇数周则反转
                             val targetIsSmall = if (weeks % 2 == 0L) isSmallWeek else !isSmallWeek
                             targetIsSmall
                         } else true
@@ -132,8 +130,6 @@ fun AlarmEditScreen(
                         fontSize = 18.sp, fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = {
-                        // 【核心保存逻辑】：如果选了大周，锚点设为下周六；如果选了小周，锚点设为这周六。
-                        // 这样后续的 RingDecisionEngine 就会自动按周交替。
                         val anchorDate = if (mode == AlarmMode.BIG_SMALL_WEEK) {
                             if (isSmallWeek) thisSaturday else thisSaturday.plusWeeks(1)
                         } else null
@@ -265,7 +261,6 @@ fun AlarmEditScreen(
                                     border = null
                                 )
                             }
-                            // 实时提示文案，告诉你这套规则怎么轮换
                             Text(
                                 text = if (isSmallWeek) "提示：本周六上班（单休），下周六休息（双休）" else "提示：本周六休息（双休），下周六上班（单休）",
                                 fontSize = 12.sp,
@@ -274,7 +269,6 @@ fun AlarmEditScreen(
                             )
                         }
                     } else {
-                        // 占位，防止下方元素跳来跳去
                         Spacer(modifier = Modifier.height(36.dp))
                     }
 
@@ -312,6 +306,7 @@ fun SettingItem(title: String, subtitle: String) {
     }
 }
 
+// 👇 核心修复：彻底解决错位问题
 @Composable
 fun WheelNumberPicker(
     range: IntRange,
@@ -322,7 +317,8 @@ fun WheelNumberPicker(
     val list = range.toList()
     val initialIndex = list.indexOf(initialValue).coerceAtLeast(0)
     
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    // 索引 + 1，因为最上面有一个 Spacer
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex + 1)
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     
     val selectedIndex by remember {
@@ -331,11 +327,16 @@ fun WheelNumberPicker(
             val visibleItems = layoutInfo.visibleItemsInfo
             if (visibleItems.isEmpty()) return@derivedStateOf initialIndex
             
+            // 可视区域中心点
             val center = layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset / 2
+            // 找到最靠近中心的项
             val closestItem = visibleItems.minByOrNull {
                 abs((it.offset + it.size / 2) - center)
             }
-            closestItem?.index ?: initialIndex
+            
+            // 绝对索引减 1，才是真正的数字索引
+            val realIndex = (closestItem?.index ?: 1) - 1
+            realIndex.coerceIn(0, list.size - 1)
         }
     }
 
@@ -346,10 +347,12 @@ fun WheelNumberPicker(
     LazyColumn(
         state = listState,
         flingBehavior = snapBehavior,
-        modifier = modifier.height(180.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(vertical = 60.dp)
+        modifier = modifier.height(180.dp), // 高度刚好显示 3 个 60dp
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // 👇 顶部占位 Spacer（高度等于一半的容器高度减去一半的item高度：(180-60)/2=60）
+        item { Spacer(modifier = Modifier.height(60.dp)) }
+        
         items(count = list.size) { index ->
             val isSelected = index == selectedIndex
             Box(
@@ -365,5 +368,8 @@ fun WheelNumberPicker(
                 )
             }
         }
+        
+        // 👇 底部占位 Spacer
+        item { Spacer(modifier = Modifier.height(60.dp)) }
     }
 }
