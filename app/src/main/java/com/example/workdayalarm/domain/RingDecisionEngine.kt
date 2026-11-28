@@ -13,6 +13,9 @@ object RingDecisionEngine {
         override: CalendarOverride?
     ): Boolean {
         override?.let { return it.shouldRing }
+        
+        // 如果是单次闹钟，只要它没被系统关掉，到时间就响
+        if (alarm.mode == AlarmMode.ONCE) return true
 
         val dayType = calendarDay?.dayType ?: defaultDayType(date)
 
@@ -21,21 +24,19 @@ object RingDecisionEngine {
             DayType.HOLIDAY -> alarm.ringOnHoliday
             DayType.WEEKEND -> when (alarm.mode) {
                 AlarmMode.EVERYDAY -> true
-                AlarmMode.BIG_SMALL_WEEK ->
-                    BigSmallWeek.isWorkday(date, alarm.bigSmallAnchorDate)
+                AlarmMode.BIG_SMALL_WEEK -> BigSmallWeek.isWorkday(date, alarm.bigSmallAnchorDate)
                 else -> false
             }
             DayType.WORKDAY -> when (alarm.mode) {
                 AlarmMode.EVERYDAY -> true
                 AlarmMode.STATUTORY_WORKDAY -> true
                 AlarmMode.BIG_SMALL_WEEK -> true
-                AlarmMode.CUSTOM_WEEKDAYS ->
-                    matchesWeekday(date, alarm.customWeekdaysMask)
+                AlarmMode.CUSTOM_WEEKDAYS -> matchesWeekday(date, alarm.customWeekdaysMask)
+                else -> false
             }
         }
     }
 
-    // 这里加了 suspend 关键字，并且给 Provider 也加上了
     suspend fun findNextRingTime(
         now: ZonedDateTime,
         alarm: AlarmConfig,
