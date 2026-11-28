@@ -28,6 +28,8 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
 
 @Composable
@@ -41,22 +43,48 @@ fun AlarmEditScreen(
     var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.ONCE) }
     var customMask by remember { mutableIntStateOf(initial?.customWeekdaysMask ?: 0) }
 
+    // 处理大小周的状态：默认计算当前是大周还是小周
+    val now = LocalDate.now()
+    val thisSaturday = now.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
+    
+    val initialIsSmallWeek = remember(initial) {
+        if (initial?.bigSmallAnchorDate != null) {
+            val anchorMon = initial.bigSmallAnchorDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val currentMon = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            val weeks = ChronoUnit.WEEKS.between(anchorMon, currentMon)
+            weeks % 2 == 0L
+        } else {
+            true // 默认本周是小周
+        }
+    }
+    var isSmallWeek by remember { mutableStateOf(initialIsSmallWeek) }
+
     // 动态计算倒计时
-    val countdownText = remember(hour, minute, mode, customMask) {
-        val now = LocalDateTime.now()
-        var tempDate = now.toLocalDate()
+    val countdownText = remember(hour, minute, mode, customMask, isSmallWeek) {
+        val currentNow = LocalDateTime.now()
+        var tempDate = currentNow.toLocalDate()
         var found = false
         var count = 0
         var targetDate = tempDate
 
         while (!found && count < 370) {
             val candidateTime = tempDate.atTime(hour, minute)
-            if (candidateTime.isAfter(now)) {
+            if (candidateTime.isAfter(currentNow)) {
                 val isWeekend = tempDate.dayOfWeek == DayOfWeek.SATURDAY || tempDate.dayOfWeek == DayOfWeek.SUNDAY
                 val ringToday = when (mode) {
                     AlarmMode.ONCE, AlarmMode.EVERYDAY -> true
                     AlarmMode.STATUTORY_WORKDAY -> !isWeekend
-                    AlarmMode.BIG_SMALL_WEEK -> !isWeekend || (tempDate.dayOfWeek == DayOfWeek.SATURDAY) // 简化计算，假定周六上班
+                    AlarmMode.BIG_SMALL_WEEK -> {
+                        if (tempDate.dayOfWeek == DayOfWeek.SUNDAY) false
+                        else if (tempDate.dayOfWeek == DayOfWeek.SATURDAY) {
+                            // 判断这个周六是小周还是大周
+                            val targetMon = tempDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                            val currentMon = currentNow.toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                            val weeks = ChronoUnit.WEEKS.between(currentMon, targetMon)
+                            val targetIsSmall = if (weeks % 2 == 0L) isSmallWeek else !isSmallWeek
+                            targetIsSmall // 小周才上班
+                        } else true // 工作日
+                    }
                     AlarmMode.CUSTOM_WEEKDAYS -> (customMask shr (tempDate.dayOfWeek.value - 1)) and 1 == 1
                 }
                 if (ringToday) {
@@ -70,7 +98,7 @@ fun AlarmEditScreen(
         }
 
         val targetTime = targetDate.atTime(hour, minute)
-        val minutes = Duration.between(now, targetTime).toMinutes()
+        val minutes = Duration.between(currentNow, targetTime).toMinutes()
         val hours = minutes / 60
         val mins = minutes % 60
         when {
@@ -103,10 +131,16 @@ fun AlarmEditScreen(
                         fontSize = 18.sp, fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = {
+                        // 计算大小周锚点：小周锚点设在周六
+                        val anchorDate = if (mode == AlarmMode.BIG_SMALL_WEEK) {
+                            if (isSmallWeek) thisSaturday else thisSaturday.plusWeeks(1)
+                        } else null
+
                         onSave(
                             (initial ?: AlarmConfig(hour = 0, minute = 0)).copy(
                                 hour = hour, minute = minute, mode = mode,
-                                customWeekdaysMask = customMask
+                                customWeekdaysMask = customMask,
+                                bigSmallAnchorDate = anchorDate
                             )
                         )
                     }) {
@@ -122,23 +156,26 @@ fun AlarmEditScreen(
                     color = Color.Gray, fontSize = 14.sp
                 )
 
-                // 滚轮
+                // 核心滚轮区
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                         .background(Color.White, shape = RoundedCornerShape(16.dp)).height(240.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // 背景框
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(60.dp)
                             .background(Color(0xFFF7F7F7), shape = RoundedCornerShape(12.dp))
                     )
+                    // 上下两条细线
                     Column(
-                        modifier = Modifier.fillMaxWidth().height(60.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(60.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp)
                         HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp)
                     }
+                    // 数字
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -149,7 +186,7 @@ fun AlarmEditScreen(
                     }
                 }
 
-                // 模式选择（带滑动）
+                // 模式选择（横向滑动）
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -178,7 +215,7 @@ fun AlarmEditScreen(
                     }
                 }
 
-                // 自定义星期选择器
+                // 自定义星期 / 大小周 的底部选择区
                 if (mode == AlarmMode.CUSTOM_WEEKDAYS) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -203,13 +240,31 @@ fun AlarmEditScreen(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = day,
-                                    color = if (isSelected) Color.White else Color.Black,
-                                    fontSize = 14.sp
-                                )
+                                Text(text = day, color = if (isSelected) Color.White else Color.Black, fontSize = 14.sp)
                             }
                         }
+                    }
+                } else if (mode == AlarmMode.BIG_SMALL_WEEK) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = !isSmallWeek,
+                            onClick = { isSmallWeek = false },
+                            label = { Text("本周大周 (双休)", fontSize = 14.sp) },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF007AFF), selectedLabelColor = Color.White, containerColor = Color(0xFFE5E5EA), labelColor = Color.Black),
+                            border = null
+                        )
+                        FilterChip(
+                            selected = isSmallWeek,
+                            onClick = { isSmallWeek = true },
+                            label = { Text("本周小周 (单休)", fontSize = 14.sp) },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF007AFF), selectedLabelColor = Color.White, containerColor = Color(0xFFE5E5EA), labelColor = Color.Black),
+                            border = null
+                        )
                     }
                 }
 
@@ -255,6 +310,8 @@ fun WheelNumberPicker(
 ) {
     val list = range.toList()
     val initialIndex = list.indexOf(initialValue).coerceAtLeast(0)
+    
+    // 重点：不使用 contentPadding，而是在列表前后加空元素。初始索引要加1（因为前面有一个空元素）
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     
@@ -263,9 +320,17 @@ fun WheelNumberPicker(
             val layoutInfo = listState.layoutInfo
             val visibleItems = layoutInfo.visibleItemsInfo
             if (visibleItems.isEmpty()) return@derivedStateOf initialIndex
+            
+            // 可视区域的中心点
             val center = layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset / 2
-            val closestItem = visibleItems.minByOrNull { abs((it.offset + it.size / 2) - center) }
-            closestItem?.index ?: initialIndex
+            // 找到中心点最近的项
+            val closestItem = visibleItems.minByOrNull {
+                abs((it.offset + it.size / 2) - center)
+            }
+            
+            // 绝对索引要减1，才是真实的数字索引（因为最上面有一个占位 Spacer）
+            val realIndex = (closestItem?.index ?: 1) - 1
+            realIndex.coerceIn(0, list.size - 1)
         }
     }
 
@@ -277,12 +342,17 @@ fun WheelNumberPicker(
         state = listState,
         flingBehavior = snapBehavior,
         modifier = modifier.height(180.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(vertical = 60.dp)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // 顶部隐形占位
+        item { Spacer(modifier = Modifier.height(60.dp)) }
+        
         items(count = list.size) { index ->
             val isSelected = index == selectedIndex
-            Box(modifier = Modifier.height(60.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.height(60.dp).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     text = "%02d".format(list[index]),
                     fontSize = if (isSelected) 32.sp else 24.sp,
@@ -292,5 +362,8 @@ fun WheelNumberPicker(
                 )
             }
         }
+        
+        // 底部隐形占位
+        item { Spacer(modifier = Modifier.height(60.dp)) }
     }
 }
