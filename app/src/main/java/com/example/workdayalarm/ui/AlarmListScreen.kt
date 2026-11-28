@@ -39,7 +39,6 @@ import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.AlarmMode
 import java.time.DayOfWeek
 import java.time.Duration
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Composable
@@ -62,7 +61,6 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                 var found = false
                 var count = 0
                 
-                // 寻找该闹钟下一次响铃的具体时间
                 while (!found && count < 370) {
                     val candidateTime = tempDate.atTime(alarm.hour, alarm.minute)
                     if (candidateTime.isAfter(now)) {
@@ -70,7 +68,7 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                         val ringToday = when (alarm.mode) {
                             AlarmMode.ONCE, AlarmMode.EVERYDAY -> true
                             AlarmMode.STATUTORY_WORKDAY -> !isWeekend
-                            AlarmMode.BIG_SMALL_WEEK -> !isWeekend || (tempDate.dayOfWeek == DayOfWeek.SATURDAY) // 简化处理
+                            AlarmMode.BIG_SMALL_WEEK -> !isWeekend || (tempDate.dayOfWeek == DayOfWeek.SATURDAY)
                             AlarmMode.CUSTOM_WEEKDAYS -> (alarm.customWeekdaysMask shr (tempDate.dayOfWeek.value - 1)) and 1 == 1
                         }
                         if (ringToday) {
@@ -127,7 +125,6 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                 modifier = Modifier.padding(top = 32.dp, bottom = 4.dp)
             )
             
-            // 真实的倒计时展示
             Text(
                 text = nextAlarmText,
                 fontSize = 14.sp,
@@ -153,17 +150,26 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                                     color = if (alarm.enabled) Color.Black else Color.Gray.copy(alpha = 0.5f),
                                     fontWeight = FontWeight.Normal
                                 )
-                                // 👇 包含了所有 5 种模式的中文翻译
+                                
+                                // 👇 如果有备注，优先显示备注；没有备注则显示模式
+                                if (alarm.label.isNotBlank()) {
+                                    Text(
+                                        text = alarm.label,
+                                        fontSize = 14.sp,
+                                        color = Color.Gray,
+                                        modifier = Modifier.padding(bottom = 2.dp)
+                                    )
+                                }
                                 Text(
                                     text = when (alarm.mode) {
                                         AlarmMode.ONCE -> "仅响一次"
                                         AlarmMode.EVERYDAY -> "每天"
-                                        AlarmMode.STATUTORY_WORKDAY -> "法定工作日 除节假日"
+                                        AlarmMode.STATUTORY_WORKDAY -> "法定工作日"
                                         AlarmMode.BIG_SMALL_WEEK -> "大小周"
                                         AlarmMode.CUSTOM_WEEKDAYS -> "自定义星期"
                                     },
-                                    fontSize = 14.sp,
-                                    color = Color.Gray
+                                    fontSize = 12.sp,
+                                    color = Color.Gray.copy(alpha = 0.7f)
                                 )
                             }
                             
