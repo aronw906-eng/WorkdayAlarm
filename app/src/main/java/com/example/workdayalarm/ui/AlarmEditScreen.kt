@@ -318,10 +318,8 @@ fun WheelNumberPicker(
     val list = range.toList()
     val initialIndex = list.indexOf(initialValue).coerceAtLeast(0)
     
-    // 👇 修复：去掉了 +1，让初始位置完美对应
-    val listState = remember(initialValue) { 
-        LazyListState(initialFirstVisibleItemIndex = initialIndex) 
-    }
+    // 👇 修复：使用标准的 rememberLazyListState，由于上面有 Spacer，这里传 initialIndex 刚好居中
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     
     val selectedIndex by remember {
@@ -335,6 +333,7 @@ fun WheelNumberPicker(
                 abs((it.offset + it.size / 2) - center)
             }
             
+            // 索引要减 1，因为最上面有个 Spacer
             val realIndex = (closestItem?.index ?: 1) - 1
             realIndex.coerceIn(0, list.size - 1)
         }
@@ -350,7 +349,7 @@ fun WheelNumberPicker(
         modifier = modifier.height(180.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 顶部占位 Spacer（这个没变）
+        // 顶部占位 Spacer
         item { Spacer(modifier = Modifier.height(60.dp)) }
         
         items(count = list.size) { index ->
@@ -369,7 +368,7 @@ fun WheelNumberPicker(
             }
         }
         
-        // 底部占位 Spacer（这个没变）
+        // 底部占位 Spacer
         item { Spacer(modifier = Modifier.height(60.dp)) }
     }
 }
