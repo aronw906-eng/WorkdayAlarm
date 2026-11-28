@@ -4,24 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:scaleX="0.5"
-        android:scaleY="0.5"
-        android:translateX="27"
-        android:translateY="27">
-        <!-- 闹钟表盘 -->
+    
+    <!-- 将图形放大并居中 -->
+    <group android:scaleX="1.2" android:scaleY="1.2" android:translateX="-10.8" android:translateY="-10.8">
+        
+        <!-- 闹钟外圈 -->
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M54,24C37.43,24 24,37.43 24,54C24,70.57 37.43,84 54,84C70.57,84 84,70.57 84,54C84,37.43 70.57,24 54,24ZM54,76C41.85,76 32,66.15 32,54C32,41.85 41.85,32 54,32C66.15,32 76,41.85 76,54C76,66.15 66.15,76 54,76Z" />
+            android:pathData="M54,24 C37.43,24 24,37.43 24,54 C24,70.57 37.43,84 54,84 C70.57,84 84,70.57 84,54 C84,37.43 70.57,24 54,24 Z M54,76 C41.85,76 32,66.15 32,54 C32,41.85 41.85,32 54,32 C66.15,32 76,41.85 76,54 C76,66.15 66.15,76 54,76 Z" />
+        
         <!-- 指针 -->
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M56,42L52,42L52,56L64,63L66,59.5L56,54Z" />
-        <!-- 两个小铃铛 -->
+            android:pathData="M56,40 L52,40 L52,56 L66,64 L68,60.5 L56,53 Z" />
+            
+        <!-- 顶部两个铃铛 -->
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M28,24L20,16L16,20L24,28Z" />
+            android:pathData="M26,26 L18,18 L14,22 L22,30 Z" />
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M80,24L88,16L92,20L84,28Z" />
+            android:pathData="M82,26 L90,18 L94,22 L86,30 Z" />
+            
     </group>
 </vector>
