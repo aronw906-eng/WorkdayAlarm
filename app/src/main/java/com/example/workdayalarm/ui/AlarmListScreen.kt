@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.AlarmMode
+import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Composable
@@ -55,27 +57,47 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
             val now = LocalDateTime.now()
             var minMinutes = Long.MAX_VALUE
             
-            // 遍历所有开启的闹钟，找出距离现在最近的一个
             for (alarm in enabledAlarms) {
-                var target = now.toLocalDate().atTime(alarm.hour, alarm.minute)
-                if (!target.isAfter(now)) {
-                    target = target.plusDays(1) // 如果今天的时间过了，就算明天的
-                }
-                val minutes = Duration.between(now, target).toMinutes()
-                if (minutes < minMinutes) {
-                    minMinutes = minutes
+                var tempDate = now.toLocalDate()
+                var found = false
+                var count = 0
+                
+                // 寻找该闹钟下一次响铃的具体时间
+                while (!found && count < 370) {
+                    val candidateTime = tempDate.atTime(alarm.hour, alarm.minute)
+                    if (candidateTime.isAfter(now)) {
+                        val isWeekend = tempDate.dayOfWeek == DayOfWeek.SATURDAY || tempDate.dayOfWeek == DayOfWeek.SUNDAY
+                        val ringToday = when (alarm.mode) {
+                            AlarmMode.ONCE, AlarmMode.EVERYDAY -> true
+                            AlarmMode.STATUTORY_WORKDAY -> !isWeekend
+                            AlarmMode.BIG_SMALL_WEEK -> !isWeekend || (tempDate.dayOfWeek == DayOfWeek.SATURDAY) // 简化处理
+                            AlarmMode.CUSTOM_WEEKDAYS -> (alarm.customWeekdaysMask shr (tempDate.dayOfWeek.value - 1)) and 1 == 1
+                        }
+                        if (ringToday) {
+                            found = true
+                            val minutes = Duration.between(now, candidateTime).toMinutes()
+                            if (minutes < minMinutes) {
+                                minMinutes = minutes
+                            }
+                            break
+                        }
+                    }
+                    tempDate = tempDate.plusDays(1)
+                    count++
                 }
             }
             
-            // 格式化输出
-            val days = minMinutes / (24 * 60)
-            val hours = (minMinutes % (24 * 60)) / 60
-            val mins = minMinutes % 60
-            
-            when {
-                days > 0 -> "距离下次响铃还有 $days 天 $hours 小时 $mins 分钟"
-                hours > 0 -> "距离下次响铃还有 $hours 小时 $mins 分钟"
-                else -> "距离下次响铃还有 $mins 分钟"
+            if (minMinutes == Long.MAX_VALUE) {
+                "当前无开启的闹钟"
+            } else {
+                val days = minMinutes / (24 * 60)
+                val hours = (minMinutes % (24 * 60)) / 60
+                val mins = minMinutes % 60
+                when {
+                    days > 0 -> "距离下次响铃还有 $days 天 $hours 小时 $mins 分钟"
+                    hours > 0 -> "距离下次响铃还有 $hours 小时 $mins 分钟"
+                    else -> "距离下次响铃还有 $mins 分钟"
+                }
             }
         }
     }
@@ -104,6 +126,7 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 32.dp, bottom = 4.dp)
             )
+            
             // 真实的倒计时展示
             Text(
                 text = nextAlarmText,
@@ -130,8 +153,10 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                                     color = if (alarm.enabled) Color.Black else Color.Gray.copy(alpha = 0.5f),
                                     fontWeight = FontWeight.Normal
                                 )
+                                // 👇 包含了所有 5 种模式的中文翻译
                                 Text(
                                     text = when (alarm.mode) {
+                                        AlarmMode.ONCE -> "仅响一次"
                                         AlarmMode.EVERYDAY -> "每天"
                                         AlarmMode.STATUTORY_WORKDAY -> "法定工作日 除节假日"
                                         AlarmMode.BIG_SMALL_WEEK -> "大小周"
