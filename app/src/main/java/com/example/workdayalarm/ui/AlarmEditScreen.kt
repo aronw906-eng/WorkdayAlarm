@@ -34,7 +34,6 @@ fun AlarmEditScreen(
     onDismiss: () -> Unit,
     onSave: (AlarmConfig) -> Unit
 ) {
-    // 初始化时间状态
     val timeState = rememberTimePickerState(
         initialHour = initial?.hour ?: 7,
         initialMinute = initial?.minute ?: 30,
