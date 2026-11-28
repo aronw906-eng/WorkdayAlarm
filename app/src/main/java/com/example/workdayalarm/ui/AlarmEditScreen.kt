@@ -1,38 +1,17 @@
 package com.example.workdayalarm.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,7 +24,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.AlarmMode
+import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.math.abs
 
@@ -57,20 +38,43 @@ fun AlarmEditScreen(
 ) {
     var hour by remember { mutableIntStateOf(initial?.hour ?: 7) }
     var minute by remember { mutableIntStateOf(initial?.minute ?: 30) }
-    var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.EVERYDAY) }
+    var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.ONCE) }
+    var customMask by remember { mutableIntStateOf(initial?.customWeekdaysMask ?: 0) }
 
-    // 实时计算你当前滚轮选中的时间，距离现在还有多久
-    val countdownText = remember(hour, minute) {
+    // 动态计算倒计时
+    val countdownText = remember(hour, minute, mode, customMask) {
         val now = LocalDateTime.now()
-        var target = now.toLocalDate().atTime(hour, minute)
-        if (!target.isAfter(now)) {
-            target = target.plusDays(1)
+        var tempDate = now.toLocalDate()
+        var found = false
+        var count = 0
+        var targetDate = tempDate
+
+        while (!found && count < 370) {
+            val candidateTime = tempDate.atTime(hour, minute)
+            if (candidateTime.isAfter(now)) {
+                val isWeekend = tempDate.dayOfWeek == DayOfWeek.SATURDAY || tempDate.dayOfWeek == DayOfWeek.SUNDAY
+                val ringToday = when (mode) {
+                    AlarmMode.ONCE, AlarmMode.EVERYDAY -> true
+                    AlarmMode.STATUTORY_WORKDAY -> !isWeekend
+                    AlarmMode.BIG_SMALL_WEEK -> !isWeekend || (tempDate.dayOfWeek == DayOfWeek.SATURDAY) // 简化计算，假定周六上班
+                    AlarmMode.CUSTOM_WEEKDAYS -> (customMask shr (tempDate.dayOfWeek.value - 1)) and 1 == 1
+                }
+                if (ringToday) {
+                    found = true
+                    targetDate = tempDate
+                    break
+                }
+            }
+            tempDate = tempDate.plusDays(1)
+            count++
         }
-        val minutes = Duration.between(now, target).toMinutes()
+
+        val targetTime = targetDate.atTime(hour, minute)
+        val minutes = Duration.between(now, targetTime).toMinutes()
         val hours = minutes / 60
         val mins = minutes % 60
-        
         when {
+            hours >= 24 -> "距离下次响铃还有 ${hours / 24} 天 ${hours % 24} 小时"
             hours > 0 -> "距离下次响铃还有 $hours 小时 $mins 分钟"
             else -> "距离下次响铃还有 $mins 分钟"
         }
@@ -96,13 +100,13 @@ fun AlarmEditScreen(
                     }
                     Text(
                         text = if (initial == null) "新建闹钟" else "编辑闹钟",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 18.sp, fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = {
                         onSave(
                             (initial ?: AlarmConfig(hour = 0, minute = 0)).copy(
-                                hour = hour, minute = minute, mode = mode
+                                hour = hour, minute = minute, mode = mode,
+                                customWeekdaysMask = customMask
                             )
                         )
                     }) {
@@ -110,34 +114,24 @@ fun AlarmEditScreen(
                     }
                 }
 
-                // 实时反馈的倒计时文字
+                // 倒计时
                 Text(
                     text = countdownText,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     textAlign = TextAlign.Center,
-                    color = Color.Gray,
-                    fontSize = 14.sp
+                    color = Color.Gray, fontSize = 14.sp
                 )
 
-                // 核心滚轮区域
+                // 滚轮
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .background(Color.White, shape = RoundedCornerShape(16.dp))
-                        .height(240.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        .background(Color.White, shape = RoundedCornerShape(16.dp)).height(240.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // 1. 中间选中的浅灰背景框
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .height(60.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(60.dp)
                             .background(Color(0xFFF7F7F7), shape = RoundedCornerShape(12.dp))
                     )
-
-                    // 2. 上下两条极细的线
                     Column(
                         modifier = Modifier.fillMaxWidth().height(60.dp),
                         verticalArrangement = Arrangement.SpaceBetween
@@ -145,8 +139,6 @@ fun AlarmEditScreen(
                         HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp)
                         HorizontalDivider(color = Color(0xFFF0F0F0), thickness = 1.dp)
                     }
-
-                    // 3. 滚轮数字
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -157,16 +149,14 @@ fun AlarmEditScreen(
                     }
                 }
 
-                // 模式选择
+                // 模式选择（带滑动）
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val modes = listOf(
-                        AlarmMode.EVERYDAY to "每天",
+                        AlarmMode.ONCE to "仅响一次",
+                        AlarmMode.EVERYDAY to "每天响铃",
                         AlarmMode.STATUTORY_WORKDAY to "法定工作日",
                         AlarmMode.BIG_SMALL_WEEK to "大小周",
                         AlarmMode.CUSTOM_WEEKDAYS to "自定义"
@@ -188,9 +178,45 @@ fun AlarmEditScreen(
                     }
                 }
 
+                // 自定义星期选择器
+                if (mode == AlarmMode.CUSTOM_WEEKDAYS) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val days = listOf("一", "二", "三", "四", "五", "六", "日")
+                        days.forEachIndexed { index, day ->
+                            val isSelected = (customMask shr index) and 1 == 1
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(
+                                        if (isSelected) Color(0xFF007AFF) else Color.White,
+                                        shape = CircleShape
+                                    )
+                                    .clickable {
+                                        customMask = if (isSelected) {
+                                            customMask and (1 shl index).inv()
+                                        } else {
+                                            customMask or (1 shl index)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = day,
+                                    color = if (isSelected) Color.White else Color.Black,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // 底部设置列表
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(Color.White, shape = RoundedCornerShape(16.dp))
+                    modifier = Modifier.fillMaxWidth().padding(16.dp)
+                        .background(Color.White, shape = RoundedCornerShape(16.dp))
                 ) {
                     SettingItem(title = "闹钟名称", subtitle = "闹钟")
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = Color(0xFFF2F2F7))
@@ -256,10 +282,7 @@ fun WheelNumberPicker(
     ) {
         items(count = list.size) { index ->
             val isSelected = index == selectedIndex
-            Box(
-                modifier = Modifier.height(60.dp).fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.height(60.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
                     text = "%02d".format(list[index]),
                     fontSize = if (isSelected) 32.sp else 24.sp,
