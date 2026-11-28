@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,16 +72,25 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                                 text = "%02d:%02d".format(alarm.hour, alarm.minute),
                                 style = MaterialTheme.typography.headlineMedium
                             )
-                            Text(text = alarm.mode.displayName(), style = MaterialTheme.typography.bodyMedium)
+                            // 把枚举翻译成纯中文
+                            Text(
+                                text = when (alarm.mode) {
+                                    AlarmMode.EVERYDAY -> "每天"
+                                    AlarmMode.STATUTORY_WORKDAY -> "法定工作日"
+                                    AlarmMode.BIG_SMALL_WEEK -> "大小周"
+                                    AlarmMode.CUSTOM_WEEKDAYS -> "自定义星期"
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                         
-                        // 启停开关
-                        Switch(
-                            checked = alarm.enabled,
-                            onCheckedChange = { isChecked ->
-                                viewModel.save(alarm.copy(enabled = isChecked))
-                            }
-                        )
+                        // 用 TextButton 代替 IconButton，文字就不会挤在一起了
+                        TextButton(onClick = {
+                            editing = alarm
+                            showEdit = true
+                        }) {
+                            Text("编辑")
+                        }
                         
                         IconButton(onClick = { viewModel.delete(alarm) }) {
                             Icon(Icons.Default.Delete, contentDescription = "删除")
@@ -101,11 +111,4 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
             }
         )
     }
-}
-
-private fun AlarmMode.displayName(): String = when (this) {
-    AlarmMode.EVERYDAY -> "每天"
-    AlarmMode.STATUTORY_WORKDAY -> "法定工作日"
-    AlarmMode.BIG_SMALL_WEEK -> "大小周"
-    AlarmMode.CUSTOM_WEEKDAYS -> "自定义星期"
 }
