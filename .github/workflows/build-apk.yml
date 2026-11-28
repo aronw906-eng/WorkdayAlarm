@@ -12,7 +12,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+
       - run: chmod +x gradlew
       - run: ./gradlew test --stacktrace
       - run: ./gradlew :app:assembleDebug --stacktrace
