@@ -2,6 +2,7 @@ package com.example.workdayalarm.service
 
 import android.app.*
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -31,7 +32,6 @@ class AlarmRingService : Service() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) 
         }
         
-        // 必须使用 FLAG_IMMUTABLE，全屏意图优先级设高
         val fullScreenPending = PendingIntent.getActivity(
             this, alarmId.toInt(), fullScreenIntent, 
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -41,23 +41,29 @@ class AlarmRingService : Service() {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("闹钟响了")
             .setContentText("点击关闭")
-            .setPriority(NotificationCompat.PRIORITY_MAX) // 必须 MAX
+            .setPriority(NotificationCompat.PRIORITY_MAX) 
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(fullScreenPending, true) // 尝试拉起全屏
+            .setFullScreenIntent(fullScreenPending, true) 
             .setOngoing(true)
             .build()
             
         startForeground(NOTIFICATION_ID, notification)
         
-        // 尝试直接启动 Activity (部分系统上 setFullScreenIntent 无效，可以直接 startActivity 兜底)
         try {
             startActivity(fullScreenIntent)
         } catch (e: Exception) {
             e.printStackTrace()
         }
 
+        // 👇 关键修改：设置音频属性为闹钟通道
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM) // 指定用途为闹钟
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION) // 指定内容类型为提示音
+            .build()
+
         player?.release()
         player = MediaPlayer().apply { 
+            setAudioAttributes(audioAttributes) // 应用闹钟属性
             setDataSource(this@AlarmRingService, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
             isLooping = true
             prepare()
