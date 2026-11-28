@@ -43,7 +43,7 @@ fun AlarmEditScreen(
     var minute by remember { mutableIntStateOf(initial?.minute ?: 30) }
     var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.ONCE) }
     var customMask by remember { mutableIntStateOf(initial?.customWeekdaysMask ?: 0) }
-    var label by remember { mutableStateOf(initial?.label ?: "") } // 👈 备注状态
+    var label by remember { mutableStateOf(initial?.label ?: "") }
 
     val now = LocalDate.now()
     val thisSaturday = now.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY))
@@ -60,7 +60,6 @@ fun AlarmEditScreen(
     }
     var isSmallWeek by remember { mutableStateOf(initialIsSmallWeek) }
 
-    // ... (倒计时文本保持原样不动) ...
     val countdownText = remember(hour, minute, mode, customMask, isSmallWeek) {
         val currentNow = LocalDateTime.now()
         var tempDate = currentNow.toLocalDate()
@@ -117,7 +116,6 @@ fun AlarmEditScreen(
             color = Color(0xFFF2F2F7)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 顶部栏
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -140,7 +138,7 @@ fun AlarmEditScreen(
                                 hour = hour, minute = minute, mode = mode,
                                 customWeekdaysMask = customMask,
                                 bigSmallAnchorDate = anchorDate,
-                                label = label // 👈 保存备注
+                                label = label
                             )
                         )
                     }) {
@@ -148,7 +146,6 @@ fun AlarmEditScreen(
                     }
                 }
 
-                // 倒计时
                 Text(
                     text = countdownText,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -156,13 +153,11 @@ fun AlarmEditScreen(
                     color = Color.Gray, fontSize = 14.sp
                 )
 
-                // 主体滑动区
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    // 核心滚轮区
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                             .background(Color.White, shape = RoundedCornerShape(16.dp)).height(180.dp),
@@ -189,7 +184,6 @@ fun AlarmEditScreen(
                         }
                     }
 
-                    // 模式选择
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -218,7 +212,6 @@ fun AlarmEditScreen(
                         }
                     }
 
-                    // 大小周 / 自定义 专属选项区
                     if (mode == AlarmMode.CUSTOM_WEEKDAYS) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -274,12 +267,10 @@ fun AlarmEditScreen(
                         Spacer(modifier = Modifier.height(36.dp))
                     }
 
-                    // 底部设置列表
                     Column(
                         modifier = Modifier.padding(16.dp)
                             .background(Color.White, shape = RoundedCornerShape(16.dp))
                     ) {
-                        // 👇 把静态文字换成了真实的 OutlinedTextField 输入框
                         OutlinedTextField(
                             value = label,
                             onValueChange = { label = it },
@@ -317,7 +308,6 @@ fun SettingItem(title: String, subtitle: String) {
     }
 }
 
-// ... WheelNumberPicker 保持不变 ...
 @Composable
 fun WheelNumberPicker(
     range: IntRange,
@@ -328,7 +318,10 @@ fun WheelNumberPicker(
     val list = range.toList()
     val initialIndex = list.indexOf(initialValue).coerceAtLeast(0)
     
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex + 1)
+    // 👇 修复：去掉了 +1，让初始位置完美对应
+    val listState = remember(initialValue) { 
+        LazyListState(initialFirstVisibleItemIndex = initialIndex) 
+    }
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     
     val selectedIndex by remember {
@@ -357,6 +350,7 @@ fun WheelNumberPicker(
         modifier = modifier.height(180.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // 顶部占位 Spacer（这个没变）
         item { Spacer(modifier = Modifier.height(60.dp)) }
         
         items(count = list.size) { index ->
@@ -375,6 +369,7 @@ fun WheelNumberPicker(
             }
         }
         
+        // 底部占位 Spacer（这个没变）
         item { Spacer(modifier = Modifier.height(60.dp)) }
     }
 }
