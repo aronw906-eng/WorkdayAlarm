@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,8 +25,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.AlarmMode
-import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun AlarmEditScreen(
@@ -49,16 +50,15 @@ fun AlarmEditScreen(
 ) {
     var hour by remember { mutableIntStateOf(initial?.hour ?: 7) }
     var minute by remember { mutableIntStateOf(initial?.minute ?: 30) }
-    var mode by remember { androidx.compose.runtime.mutableStateOf(initial?.mode ?: AlarmMode.EVERYDAY) }
+    var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.EVERYDAY) }
 
-    // 使用全屏 Dialog 来模拟截图中的界面
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFF2F2F7) // 类似 iOS 的浅灰背景
+            color = Color(0xFFF2F2F7)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // 顶部导航栏
@@ -90,14 +90,12 @@ fun AlarmEditScreen(
                     }
                 }
 
-                // 顶部提示文案
                 Text(
                     text = "距离下次响铃还有 23 小时 59 分钟",
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     textAlign = TextAlign.Center,
                     color = Color.Gray,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    fontSize = 14.sp
                 )
 
                 // 核心的滚轮区域
@@ -114,7 +112,6 @@ fun AlarmEditScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 小时滚轮
                         WheelNumberPicker(
                             range = 0..23,
                             initialValue = hour,
@@ -122,7 +119,6 @@ fun AlarmEditScreen(
                             onValueChange = { hour = it }
                         )
                         
-                        // 分钟滚轮
                         WheelNumberPicker(
                             range = 0..59,
                             initialValue = minute,
@@ -131,14 +127,14 @@ fun AlarmEditScreen(
                         )
                     }
                     
-                    // 中间的两条横线（选中指示器）
+                    // 中间的横线指示器
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Divider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
                         Spacer(modifier = Modifier.height(60.dp))
-                        Divider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
+                        HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
                     }
                 }
             }
@@ -158,7 +154,6 @@ fun WheelNumberPicker(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     
-    // 监听滚动停止后的选中项
     val selectedIndex by remember {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
@@ -167,7 +162,7 @@ fun WheelNumberPicker(
             
             val center = layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset / 2
             val closestItem = visibleItems.minByOrNull { 
-                Math.abs((it.offset + it.size / 2) - center) 
+                abs((it.offset + it.size / 2) - center) 
             }
             closestItem?.index ?: initialIndex
         }
@@ -182,9 +177,10 @@ fun WheelNumberPicker(
         flingBehavior = snapBehavior,
         modifier = modifier.height(180.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 60.dp) // 让第一项和最后一项能滚到中间
+        contentPadding = PaddingValues(vertical = 60.dp)
     ) {
-        items(list.size) { index ->
+        // 使用 items(count) 避免导包问题
+        items(count = list.size) { index ->
             val isSelected = index == selectedIndex
             Box(
                 modifier = Modifier
