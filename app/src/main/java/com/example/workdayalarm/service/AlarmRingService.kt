@@ -1,4 +1,5 @@
 package com.example.workdayalarm.service
+
 import android.app.*
 import android.content.Intent
 import android.media.MediaPlayer
@@ -13,7 +14,7 @@ class AlarmRingService : Service() {
     private var player: MediaPlayer? = null
     
     companion object { 
-        private const val CHANNEL_ID = "alarm_ring"
+        private const val CHANNEL_ID = "alarm_ring_channel"
         private const val NOTIFICATION_ID = 1001 
     }
     
@@ -27,24 +28,34 @@ class AlarmRingService : Service() {
         
         val fullScreenIntent = Intent(this, RingingActivity::class.java).apply { 
             putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            // 修好了这里，把 flags = 换成了 addFlags(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) 
         }
         
-        val fullScreenPending = PendingIntent.getActivity(this, alarmId.toInt(), fullScreenIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        // 必须使用 FLAG_IMMUTABLE，全屏意图优先级设高
+        val fullScreenPending = PendingIntent.getActivity(
+            this, alarmId.toInt(), fullScreenIntent, 
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("闹钟")
+            .setContentTitle("闹钟响了")
             .setContentText("点击关闭")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX) // 必须 MAX
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(fullScreenPending, true)
+            .setFullScreenIntent(fullScreenPending, true) // 尝试拉起全屏
             .setOngoing(true)
             .build()
             
         startForeground(NOTIFICATION_ID, notification)
         
+        // 尝试直接启动 Activity (部分系统上 setFullScreenIntent 无效，可以直接 startActivity 兜底)
+        try {
+            startActivity(fullScreenIntent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
         player?.release()
         player = MediaPlayer().apply { 
             setDataSource(this@AlarmRingService, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
@@ -60,6 +71,7 @@ class AlarmRingService : Service() {
             val channel = NotificationChannel(CHANNEL_ID, "闹钟响铃", NotificationManager.IMPORTANCE_HIGH).apply { 
                 setSound(null, null)
                 enableVibration(true) 
+                setBypassDnd(true) // 尝试绕过免打扰
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
