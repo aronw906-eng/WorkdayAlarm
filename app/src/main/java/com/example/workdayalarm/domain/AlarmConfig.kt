@@ -3,11 +3,7 @@ package com.example.workdayalarm.domain
 import java.time.LocalDate
 
 enum class AlarmMode {
-    ONCE,                 // 仅响一次
-    EVERYDAY,             // 每天响铃
-    STATUTORY_WORKDAY,    // 工作日响铃
-    BIG_SMALL_WEEK,       // 大小周
-    CUSTOM_WEEKDAYS       // 自定义星期
+    ONCE, EVERYDAY, STATUTORY_WORKDAY, BIG_SMALL_WEEK, CUSTOM_WEEKDAYS
 }
 
 data class AlarmConfig(
@@ -19,5 +15,6 @@ data class AlarmConfig(
     val customWeekdaysMask: Int = 0,
     val bigSmallAnchorDate: LocalDate? = null,
     val ringOnMakeupDay: Boolean = true,
-    val ringOnHoliday: Boolean = false
+    val ringOnHoliday: Boolean = false,
+    val label: String = "" // 👈 新增：备注名称
 )
