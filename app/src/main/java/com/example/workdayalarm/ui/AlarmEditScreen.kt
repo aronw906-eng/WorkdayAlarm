@@ -1,5 +1,6 @@
 package com.example.workdayalarm.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,10 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,37 +27,43 @@ import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.AlarmMode
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmEditScreen(
     initial: AlarmConfig?,
     onDismiss: () -> Unit,
     onSave: (AlarmConfig) -> Unit
 ) {
-    var hour by remember { mutableStateOf(initial?.hour?.toString() ?: "7") }
-    var minute by remember { mutableStateOf(initial?.minute?.toString() ?: "30") }
+    // 初始化时间状态
+    val timeState = rememberTimePickerState(
+        initialHour = initial?.hour ?: 7,
+        initialMinute = initial?.minute ?: 30,
+        is24Hour = true
+    )
+    
     var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.STATUTORY_WORKDAY) }
     var anchorDate by remember { mutableStateOf(initial?.bigSmallAnchorDate?.toString() ?: "") }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "添加闹钟" else "编辑闹钟") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = hour,
-                        onValueChange = { newText -> hour = newText.filter { it.isDigit() }.take(2) },
-                        label = { Text("时") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = minute,
-                        onValueChange = { newText -> minute = newText.filter { it.isDigit() }.take(2) },
-                        label = { Text("分") },
-                        modifier = Modifier.weight(1f)
+                // 点击显示时间选择器
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showTimePicker = true }
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "%02d : %02d".format(timeState.hour, timeState.minute),
+                        style = androidx.compose.material3.MaterialTheme.typography.displayMedium
                     )
                 }
-                
+
                 Text("重复模式")
                 AlarmMode.entries.forEach { m ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,7 +71,6 @@ fun AlarmEditScreen(
                             selected = mode == m,
                             onClick = { mode = m }
                         )
-                        // 👇 这里加了中文翻译
                         Text(
                             when (m) {
                                 AlarmMode.EVERYDAY -> "每天"
@@ -85,14 +94,12 @@ fun AlarmEditScreen(
         },
         confirmButton = {
             Button(onClick = {
-                val h = hour.toIntOrNull() ?: 7
-                val m = minute.toIntOrNull() ?: 30
                 val anchor = anchorDate.takeIf { it.isNotBlank() }
                     ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 onSave(
                     (initial ?: AlarmConfig(hour = 0, minute = 0)).copy(
-                        hour = h.coerceIn(0, 23),
-                        minute = m.coerceIn(0, 59),
+                        hour = timeState.hour,
+                        minute = timeState.minute,
                         mode = mode,
                         bigSmallAnchorDate = anchor
                     )
@@ -105,4 +112,17 @@ fun AlarmEditScreen(
             TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
+
+    // 弹出系统表盘选择器
+    if (showTimePicker) {
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            confirmButton = {
+                TextButton(onClick = { showTimePicker = false }) { Text("确定") }
+            },
+            text = {
+                TimePicker(state = timeState)
+            }
+        )
+    }
 }
