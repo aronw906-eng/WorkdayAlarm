@@ -1,1 +1,27 @@
-
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.5"
+        android:scaleY="0.5"
+        android:translateX="27"
+        android:translateY="27">
+        <!-- 闹钟表盘 -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,24C37.43,24 24,37.43 24,54C24,70.57 37.43,84 54,84C70.57,84 84,70.57 84,54C84,37.43 70.57,24 54,24ZM54,76C41.85,76 32,66.15 32,54C32,41.85 41.85,32 54,32C66.15,32 76,41.85 76,54C76,66.15 66.15,76 54,76Z" />
+        <!-- 指针 -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M56,42L52,42L52,56L64,63L66,59.5L56,54Z" />
+        <!-- 两个小铃铛 -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M28,24L20,16L16,20L24,28Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M80,24L88,16L92,20L84,28Z" />
+    </group>
+</vector>
