@@ -20,12 +20,10 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// 数据类：代表一个城市
 data class CityTime(val name: String, val zoneId: String)
 
 @Composable
-fun WorldClockScreen() {
-    // 每秒更新一次时间
+fun WorldClockScreen(modifier: Modifier = Modifier) {
     var currentTime by remember { mutableStateOf(ZonedDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -36,7 +34,6 @@ fun WorldClockScreen() {
 
     val localZone = ZoneId.systemDefault()
     
-    // 定义要展示的城市
     val cities = listOf(
         CityTime("北京", "Asia/Shanghai"),
         CityTime("伦敦", "Europe/London"),
@@ -46,11 +43,10 @@ fun WorldClockScreen() {
     )
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF2F2F7)).padding(16.dp)
+        modifier = modifier.fillMaxSize().background(Color(0xFFF2F2F7)).padding(16.dp)
     ) {
         Spacer(modifier = Modifier.height(32.dp))
         
-        // 顶部大时钟区域
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -62,7 +58,7 @@ fun WorldClockScreen() {
                 text = currentTime.format(timeFormatter),
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Light,
-                color = Color(0xFF007AFF) // 经典的蓝色
+                color = Color(0xFF007AFF)
             )
             Text(
                 text = "中国标准时间 | ${currentTime.format(dateFormatter)}",
@@ -74,13 +70,11 @@ fun WorldClockScreen() {
 
         Spacer(modifier = Modifier.height(40.dp))
 
-        // 城市列表
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(cities) { city ->
                 val targetZone = ZoneId.of(city.zoneId)
                 val targetTime = currentTime.withZoneSameInstant(targetZone)
                 
-                // 计算时差
                 val localOffset = localZone.rules.getOffset(Instant.now()).totalSeconds
                 val targetOffset = targetZone.rules.getOffset(Instant.now()).totalSeconds
                 val diffHours = (targetOffset - localOffset) / 3600
