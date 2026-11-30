@@ -3,6 +3,7 @@ package com.example.workdayalarm.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +20,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -42,7 +42,7 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 @Composable
-fun AlarmListScreen(viewModel: AlarmViewModel) {
+fun AlarmListScreen(viewModel: AlarmViewModel, modifier: Modifier = Modifier) {
     val alarms by viewModel.alarms.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<AlarmConfig?>(null) }
     var showEdit by remember { mutableStateOf(false) }
@@ -100,23 +100,10 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
         }
     }
 
-    Scaffold(
-        containerColor = Color(0xFFF2F2F7),
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { editing = null; showEdit = true },
-                containerColor = Color(0xFF007AFF),
-                contentColor = Color.White,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.padding(bottom = 16.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "添加闹钟")
-            }
-        },
-        floatingActionButtonPosition = androidx.compose.material3.FabPosition.Center
-    ) { padding ->
+    // 使用 Box 来代替 Scaffold，以便完美适配 MainActivity 的底部导航栏
+    Box(modifier = modifier.fillMaxSize().background(Color(0xFFF2F2F7))) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
         ) {
             Text(
                 text = "闹钟",
@@ -151,7 +138,6 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                                     fontWeight = FontWeight.Normal
                                 )
                                 
-                                // 👇 如果有备注，优先显示备注；没有备注则显示模式
                                 if (alarm.label.isNotBlank()) {
                                     Text(
                                         text = alarm.label,
@@ -189,6 +175,17 @@ fun AlarmListScreen(viewModel: AlarmViewModel) {
                     }
                 }
             }
+        }
+
+        // 悬浮按钮居中
+        FloatingActionButton(
+            onClick = { editing = null; showEdit = true },
+            containerColor = Color(0xFF007AFF),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "添加闹钟")
         }
     }
 
