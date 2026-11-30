@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 权限声明 -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -7,33 +10,66 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:ignore="ExactAlarm" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        tools:ignore="ExactAlarm" />
+
     <application
         android:name=".AlarmApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/backup_rules"
         android:fullBackupContent="@xml/backup_rules"
-                android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        
+        <!-- 👇 这里替换成了你上传的图片 👇 -->
+        android:icon="@drawable/app_icon"
+        android:roundIcon="@drawable/app_icon"
+        <!-- 👆 ------------------------- 👆 -->
+        
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.WorkdayAlarm"
         tools:targetApi="35">
-        <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.WorkdayAlarm">
+
+        <!-- 主界面 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.WorkdayAlarm">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".RingingActivity" android:exported="false" android:showOnLockScreen="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:theme="@style/Theme.WorkdayAlarm" />
-        <receiver android:name=".scheduling.AlarmReceiver" android:exported="false" />
-        <receiver android:name=".scheduling.BootReceiver" android:exported="true">
+
+        <!-- 全屏响铃界面 -->
+        <activity
+            android:name=".RingingActivity"
+            android:exported="false"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.WorkdayAlarm" />
+
+        <!-- 闹钟广播接收器 -->
+        <receiver
+            android:name=".scheduling.AlarmReceiver"
+            android:exported="false" />
+
+        <!-- 开机/时间变化重启广播 -->
+        <receiver
+            android:name=".scheduling.BootReceiver"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
-        <service android:name=".service.AlarmRingService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+
+        <!-- 播放铃声的前台服务 -->
+        <service
+            android:name=".service.AlarmRingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
     </application>
 </manifest>
