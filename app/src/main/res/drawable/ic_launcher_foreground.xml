@@ -5,65 +5,53 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     
-    <!-- 缩放并居中，确保在所有手机的圆角/圆形裁切下都不会变形 -->
-    <group android:scaleX="0.65" android:scaleY="0.65" android:translateX="18.9" android:translateY="18.9">
+    <!-- 将图形缩放到安全区，防止被 OPPO 系统的圆角裁切变形 -->
+    <group android:scaleX="0.8" android:scaleY="0.8" android:translateX="10.8" android:translateY="10.8">
         
-        <!-- 顶部两个实心铃铛 -->
-        <path android:fillColor="#FFFFFF" android:pathData="M 30,24 C 30,16 40,16 42,26 Z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M 78,24 C 78,16 68,16 66,26 Z" />
+        <!-- 闹钟顶部的两个半圆铃铛 -->
+        <path android:fillColor="#FFFFFF" android:pathData="M 28,30 A 12,12 0 0,1 40,18 L 40,30 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M 68,30 A 12,12 0 0,1 80,18 L 80,30 Z" />
 
-        <!-- 底部两个实心小脚 -->
-        <path android:fillColor="#FFFFFF" android:pathData="M 26,76 L 14,88 L 22,94 L 32,84 Z" />
-        <path android:fillColor="#FFFFFF" android:pathData="M 82,76 L 94,88 L 86,94 L 76,84 Z" />
+        <!-- 闹钟底部的两只小脚 -->
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M 32,80 L 22,90" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" android:pathData="M 76,80 L 86,90" />
 
-        <!-- 闹钟主表盘（粗线圆环，右下角留出一点缺口放日历） -->
+        <!-- 闹钟主表盘圆环 (完美的 270 度圆弧) -->
         <path 
             android:strokeColor="#FFFFFF" 
-            android:strokeWidth="9" 
+            android:strokeWidth="8" 
             android:strokeLineCap="round"
             android:fillColor="#00000000"
-            android:pathData="M 54,20 A 34,34 0 1,0 78,78" />
+            android:pathData="M 54,20 A 34,34 0 1,0 85,71" />
             
-        <!-- 表盘中心圆点 -->
-        <path android:fillColor="#FFFFFF" android:pathData="M 54,54 m -6,0 a 6,6 0 1,1 12,0 a 6,6 0 1,1 -12,0" />
-            
-        <!-- 表盘分针（向上） -->
+        <!-- 表盘中心指针（一长一短） -->
         <path 
             android:strokeColor="#FFFFFF" 
-            android:strokeWidth="9" 
+            android:strokeWidth="8" 
             android:strokeLineCap="round"
-            android:pathData="M 54,54 L 54,34" />
-            
-        <!-- 表盘时针（左下） -->
-        <path 
-            android:strokeColor="#FFFFFF" 
-            android:strokeWidth="9" 
-            android:strokeLineCap="round"
-            android:pathData="M 54,54 L 36,68" />
+            android:pathData="M 54,54 L 54,30 M 54,54 L 36,66" />
 
-        <!-- 右下角日历 -->
-        <!-- 为了不穿帮，日历内部先画一个同背景色的实心框，盖住后面的闹钟线条 -->
-        <path android:fillColor="#74B63F" android:pathData="M 58,50 L 95,50 L 95,95 L 58,95 Z" />
+        <!-- 👇 右下角日历部分 👇 -->
+        <!-- 先用背景绿色画一个实心方块，盖住后面的圆弧线条，防止穿帮 -->
+        <path android:fillColor="#74B63F" android:pathData="M 58,58 L 96,58 L 96,96 L 58,96 Z" />
         
-        <!-- 日历上方两个挂环 -->
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
-            android:pathData="M 70,56 L 70,64 M 82,56 L 82,64" />
-            
-        <!-- 日历外边框（完美的圆角矩形） -->
+        <!-- 日历顶部的两个小挂耳 -->
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M 68,62 L 68,70 M 84,62 L 84,70" />
+
+        <!-- 日历外框 (粗白线) -->
         <path 
             android:strokeColor="#FFFFFF" 
             android:strokeWidth="8" 
             android:strokeLineJoin="round"
             android:fillColor="#00000000"
-            android:pathData="M 64,66 h 24 a 6,6 0 0 1 6,6 v 14 a 6,6 0 0 1 -6,6 h -24 a 6,6 0 0 1 -6,-6 v -14 a 6,6 0 0 1 6,-6 z" />
+            android:pathData="M 62,72 h 28 a 6,6 0 0 1 6,6 v 12 a 6,6 0 0 1 -6,6 h -28 a 6,6 0 0 1 -6,-6 v -12 a 6,6 0 0 1 6,-6 z" />
 
-        <!-- 日历内的数字 1 -->
+        <!-- 日历里的数字 1 -->
         <path 
             android:strokeColor="#FFFFFF" 
-            android:strokeWidth="7" 
+            android:strokeWidth="6" 
             android:strokeLineCap="round" 
             android:strokeLineJoin="round"
-            android:pathData="M 74,74 L 74,84 M 70,84 L 78,84" />
-            
+            android:pathData="M 74,78 L 74,88 M 70,88 L 78,88" />
     </group>
 </vector>
