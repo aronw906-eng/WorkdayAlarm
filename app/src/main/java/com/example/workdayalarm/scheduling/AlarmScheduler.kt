@@ -10,7 +10,6 @@ import com.example.workdayalarm.data.AlarmRepository
 import com.example.workdayalarm.domain.AlarmConfig
 import com.example.workdayalarm.domain.RingDecisionEngine
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 object AlarmScheduler {
 
@@ -18,11 +17,13 @@ object AlarmScheduler {
         repository.getEnabledAlarms().forEach { schedule(context, it, repository) }
     }
 
-    suspend fun schedule(
-        context: Context,
-        alarm: AlarmConfig,
-        repository: AlarmRepository
-    ) {
+    suspend fun schedule(context: Context, alarm: AlarmConfig, repository: AlarmRepository) {
+        // 👇 新增：如果闹钟是关闭状态，立刻取消已经注册的底层闹钟
+        if (!alarm.enabled) {
+            cancel(context, alarm.id)
+            return
+        }
+
         val alarmManager = context.getSystemService(AlarmManager::class.java)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -38,7 +39,6 @@ object AlarmScheduler {
             calendarProvider = { date -> repository.getCalendarDay(date) },
             overrideProvider = { date -> repository.getOverride(date) }
         ) ?: run {
-            Toast.makeText(context, "失败：找不到下次响铃时间", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -56,9 +56,19 @@ object AlarmScheduler {
             AlarmManager.AlarmClockInfo(next.toInstant().toEpochMilli(), pending),
             pending
         )
-        
-        // 👇 保存时弹窗告诉你算出的下次时间
-        val formatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
-        Toast.makeText(context, "设置成功！下次：${next.format(formatter)}", Toast.LENGTH_LONG).show()
+    }
+
+    // 👇 新增：取消底层闹钟的方法
+    fun cancel(context: Context, alarmId: Long) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        val intent = Intent(context, AlarmReceiver::class.java)
+        val pending = PendingIntent.getBroadcast(
+            context,
+            alarmId.toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pending)
+        pending.cancel()
     }
 }
