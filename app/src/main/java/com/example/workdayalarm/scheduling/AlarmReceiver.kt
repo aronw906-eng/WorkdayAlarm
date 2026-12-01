@@ -16,21 +16,22 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1L)
         if (alarmId <= 0) return
-        
-        Toast.makeText(context, "闹钟触发了！正在启动服务...", Toast.LENGTH_LONG).show()
 
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repository = AlarmRepository(context)
                 val alarm = repository.getAlarm(alarmId) ?: return@launch
+                
+                // 👇 新增：如果查出来是关闭状态，就直接不响
+                if (!alarm.enabled) return@launch
+
                 ContextCompat.startForegroundService(context, Intent(context, AlarmRingService::class.java).apply { putExtra(EXTRA_ALARM_ID, alarmId) })
                 
-                // 如果是单次闹钟，响过之后自动禁用
                 if (alarm.mode == AlarmMode.ONCE) {
+                    // 如果是单次，响完自动关，同时调用 ViewModel 的方法去取消（这里直接改数据库）
                     repository.save(alarm.copy(enabled = false))
                 } else {
-                    // 其他模式重新注册下一次
                     AlarmScheduler.schedule(context, alarm, repository)
                 }
             } finally { pendingResult.finish() }
