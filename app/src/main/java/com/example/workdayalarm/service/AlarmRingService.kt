@@ -14,7 +14,7 @@ import kotlinx.coroutines.*
 
 class AlarmRingService : Service() {
     private var player: MediaPlayer? = null
-    private var volumeJob: Job? = null // 👈 用于控制音量渐变的协程
+    private var volumeJob: Job? = null
     
     companion object { 
         private const val CHANNEL_ID = "alarm_ring_channel"
@@ -38,15 +38,38 @@ class AlarmRingService : Service() {
             this, alarmId.toInt(), fullScreenIntent, 
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        // 👇 创建“稍后”和“关闭”的点击动作
+        val dismissPending = PendingIntent.getBroadcast(
+            this, alarmId.toInt() + 100,
+            Intent(this, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_DISMISS
+                putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val snoozePending = PendingIntent.getBroadcast(
+            this, alarmId.toInt() + 200,
+            Intent(this, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_SNOOZE
+                putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("闹钟响了")
-            .setContentText("点击关闭")
+            .setContentTitle("闹钟")
+            .setContentText("时间到了，点击关闭")
             .setPriority(NotificationCompat.PRIORITY_MAX) 
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setFullScreenIntent(fullScreenPending, true) 
             .setOngoing(true)
+            .setAutoCancel(false)
+            // 👇 在通知里加上这两个按钮
+            .addAction(0, "稍后 (5分钟)", snoozePending)
+            .addAction(0, "关闭", dismissPending)
             .build()
             
         startForeground(NOTIFICATION_ID, notification)
@@ -57,7 +80,6 @@ class AlarmRingService : Service() {
             e.printStackTrace()
         }
 
-        // 设置音频属性为闹钟通道
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -68,23 +90,19 @@ class AlarmRingService : Service() {
             setAudioAttributes(audioAttributes)
             setDataSource(this@AlarmRingService, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
             isLooping = true
-            setVolume(0.1f, 0.1f) // 👈 初始音量设为 10%
+            setVolume(0.1f, 0.1f) 
             prepare()
             start() 
         }
         
-        // 👈 启动音量渐强逻辑
         startVolumeFadeIn()
-        
         return START_NOT_STICKY
     }
     
-    // 👈 核心逻辑：音量从 10% 逐渐增加到 100%
     private fun startVolumeFadeIn() {
         volumeJob?.cancel()
         volumeJob = CoroutineScope(Dispatchers.Main).launch {
             var currentVolume = 0.1f
-            // 每 500 毫秒增加 5% 的音量，大概 9 秒后拉满
             while (isActive && currentVolume < 1.0f) {
                 delay(500) 
                 currentVolume += 0.05f
@@ -100,13 +118,14 @@ class AlarmRingService : Service() {
                 setSound(null, null)
                 enableVibration(true) 
                 setBypassDnd(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC // 允许在锁屏显示
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
     
     override fun onDestroy() { 
-        volumeJob?.cancel() // 👈 关闭服务时取消音量渐变
+        volumeJob?.cancel() 
         player?.release()
         player = null
         super.onDestroy() 
