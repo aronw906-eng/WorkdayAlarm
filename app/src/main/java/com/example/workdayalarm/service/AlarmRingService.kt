@@ -31,7 +31,7 @@ class AlarmRingService : Service() {
         
         val fullScreenIntent = Intent(this, RingingActivity::class.java).apply { 
             putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) 
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY) 
         }
         
         val fullScreenPending = PendingIntent.getActivity(
@@ -39,7 +39,6 @@ class AlarmRingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // 👇 创建“稍后”和“关闭”的点击动作
         val dismissPending = PendingIntent.getBroadcast(
             this, alarmId.toInt() + 100,
             Intent(this, AlarmReceiver::class.java).apply {
@@ -64,16 +63,16 @@ class AlarmRingService : Service() {
             .setContentText("时间到了，点击关闭")
             .setPriority(NotificationCompat.PRIORITY_MAX) 
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(fullScreenPending, true) 
+            .setFullScreenIntent(fullScreenPending, true) // 关键：拉起全屏
             .setOngoing(true)
             .setAutoCancel(false)
-            // 👇 在通知里加上这两个按钮
             .addAction(0, "稍后 (5分钟)", snoozePending)
             .addAction(0, "关闭", dismissPending)
             .build()
             
         startForeground(NOTIFICATION_ID, notification)
         
+        // 兜底强行拉起
         try {
             startActivity(fullScreenIntent)
         } catch (e: Exception) {
@@ -118,7 +117,7 @@ class AlarmRingService : Service() {
                 setSound(null, null)
                 enableVibration(true) 
                 setBypassDnd(true)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC // 允许在锁屏显示
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC // 允许锁屏显示
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
