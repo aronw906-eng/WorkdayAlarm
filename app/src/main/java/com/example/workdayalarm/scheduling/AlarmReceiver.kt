@@ -16,6 +16,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_ALARM_ID = "alarm_id" 
         const val ACTION_DISMISS = "ACTION_DISMISS"
         const val ACTION_SNOOZE = "ACTION_SNOOZE"
+        // 👇 新增：一个用来通知界面关闭的广播动作
+        const val ACTION_CLOSE_RINGING = "com.example.workdayalarm.CLOSE_RINGING"
     }
     
     override fun onReceive(context: Context, intent: Intent) {
@@ -25,12 +27,17 @@ class AlarmReceiver : BroadcastReceiver() {
         // 👇 1. 处理通知栏上的“关闭”按钮
         if (intent.action == ACTION_DISMISS) {
             context.stopService(Intent(context, AlarmRingService::class.java))
+            // 发送广播，通知全屏界面关闭
+            context.sendBroadcast(Intent(ACTION_CLOSE_RINGING))
             return
         }
 
-        // 👇 2. 处理通知栏上的“稍后”按钮（直接设定 5 分钟后再响）
+        // 👇 2. 处理通知栏上的“稍后”按钮
         if (intent.action == ACTION_SNOOZE) {
             context.stopService(Intent(context, AlarmRingService::class.java))
+            // 发送广播，通知全屏界面关闭
+            context.sendBroadcast(Intent(ACTION_CLOSE_RINGING))
+            
             val alarmManager = context.getSystemService(AlarmManager::class.java)
             val snoozeIntent = Intent(context, AlarmReceiver::class.java).apply {
                 putExtra(EXTRA_ALARM_ID, alarmId)
@@ -39,7 +46,6 @@ class AlarmReceiver : BroadcastReceiver() {
                 context, alarmId.toInt(), snoozeIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            // 设定 5 分钟后响铃
             val triggerTime = System.currentTimeMillis() + 5 * 60 * 1000
             alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerTime, snoozePending), snoozePending)
             return
