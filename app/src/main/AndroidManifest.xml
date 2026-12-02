@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
         tools:ignore="ExactAlarm" />
+    <!-- 允许在锁屏上方显示 -->
+    <uses-permission android:name="android.permission.DISABLE_KEYGUARD" />
 
     <application
         android:name=".AlarmApp"
@@ -36,10 +38,11 @@
             </intent-filter>
         </activity>
 
-        <!-- 全屏响铃界面 -->
+        <!-- 全屏响铃界面 (已加入 singleInstance 和锁屏属性) -->
         <activity
             android:name=".RingingActivity"
             android:exported="false"
+            android:launchMode="singleInstance"
             android:showOnLockScreen="true"
             android:turnScreenOn="true"
             android:excludeFromRecents="true"
