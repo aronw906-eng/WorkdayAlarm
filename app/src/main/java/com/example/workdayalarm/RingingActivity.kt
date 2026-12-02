@@ -1,5 +1,9 @@
 package com.example.workdayalarm
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,13 +20,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.workdayalarm.scheduling.AlarmReceiver
 import com.example.workdayalarm.service.AlarmRingService
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 class RingingActivity : ComponentActivity() {
+
+    // 👇 新增：监听“关闭”信号
+    private val closeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            finish() // 收到信号立刻关闭当前界面
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // 注册广播接收器
+        registerReceiver(closeReceiver, IntentFilter(AlarmReceiver.ACTION_CLOSE_RINGING), Context.RECEIVER_NOT_EXPORTED)
+
         setContent {
             MaterialTheme {
                 val currentTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -36,6 +53,11 @@ class RingingActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterReceiver(closeReceiver) // 退出时注销
+    }
 }
 
 @Composable
@@ -43,7 +65,7 @@ fun RingingScreen(timeText: String, onDismiss: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF111111)), // 更深邃的纯黑背景
+            .background(Color(0xFF111111)),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -63,7 +85,6 @@ fun RingingScreen(timeText: String, onDismiss: () -> Unit) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(32.dp)
         ) {
-            // 这里的按钮只保留一个“关闭”，因为稍微改一下体验
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.size(80.dp),
