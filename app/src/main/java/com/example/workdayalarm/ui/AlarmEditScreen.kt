@@ -39,8 +39,11 @@ fun AlarmEditScreen(
     onDismiss: () -> Unit,
     onSave: (AlarmConfig) -> Unit
 ) {
-    var hour by remember { mutableIntStateOf(initial?.hour ?: 7) }
-    var minute by remember { mutableIntStateOf(initial?.minute ?: 30) }
+    // 👇 核心修改：如果是新建闹钟，获取当前的系统真实时间作为默认值
+    val nowTime = remember { LocalDateTime.now() }
+    var hour by remember { mutableIntStateOf(initial?.hour ?: nowTime.hour) }
+    var minute by remember { mutableIntStateOf(initial?.minute ?: nowTime.minute) }
+    
     var mode by remember { mutableStateOf(initial?.mode ?: AlarmMode.ONCE) }
     var customMask by remember { mutableIntStateOf(initial?.customWeekdaysMask ?: 0) }
     var label by remember { mutableStateOf(initial?.label ?: "") }
@@ -60,6 +63,7 @@ fun AlarmEditScreen(
     }
     var isSmallWeek by remember { mutableStateOf(initialIsSmallWeek) }
 
+    // 计算倒计时
     val countdownText = remember(hour, minute, mode, customMask, isSmallWeek) {
         val currentNow = LocalDateTime.now()
         var tempDate = currentNow.toLocalDate()
@@ -318,7 +322,7 @@ fun WheelNumberPicker(
     val list = range.toList()
     val initialIndex = list.indexOf(initialValue).coerceAtLeast(0)
     
-    // 👇 修复：使用标准的 rememberLazyListState，由于上面有 Spacer，这里传 initialIndex 刚好居中
+    // 使用 rememberLazyListState 确保位置准确
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
     
@@ -333,7 +337,6 @@ fun WheelNumberPicker(
                 abs((it.offset + it.size / 2) - center)
             }
             
-            // 索引要减 1，因为最上面有个 Spacer
             val realIndex = (closestItem?.index ?: 1) - 1
             realIndex.coerceIn(0, list.size - 1)
         }
@@ -349,7 +352,6 @@ fun WheelNumberPicker(
         modifier = modifier.height(180.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 顶部占位 Spacer
         item { Spacer(modifier = Modifier.height(60.dp)) }
         
         items(count = list.size) { index ->
@@ -368,7 +370,6 @@ fun WheelNumberPicker(
             }
         }
         
-        // 底部占位 Spacer
         item { Spacer(modifier = Modifier.height(60.dp)) }
     }
 }
